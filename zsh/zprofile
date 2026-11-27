@@ -51,7 +51,6 @@ typeset -gU cdpath fpath mailpath path
 # a directory that doesn't exist on this machine.
 path=(
   $HOME/.local/bin(N-/)
-  $GOPATH/bin(N-/)
   $HOME/.cargo/bin(N-/)
   ${WORK_DEVICE:+/opt/workbrew/bin}
   $BREW_PREFIX/opt/coreutils/libexec/gnubin(N-/)
