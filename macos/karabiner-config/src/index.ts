@@ -112,23 +112,11 @@ function appLauncherLayer(): Rule {
     })
     .build();
 
-  // ",." is the right duolayer trigger. Add "zx" as left duolayer trigger.
-  let leftManipulator = structuredClone(rule.manipulators[0]);
-
-  if (leftManipulator.from === undefined || !("simultaneous" in leftManipulator.from)) {
-    throw new Error("from must be a simultaneous FromEvent");
-  }
-
-  leftManipulator.from.simultaneous = [
-    {
-      key_code: "z",
-    },
-    {
-      key_code: "x",
-    },
-  ];
-
-  rule.manipulators.splice(1, 0, leftManipulator);
+  // The comma-period chord already defines the escape keys for both triggers.
+  const leftTrigger = duoLayer("z", "x", "launch-app")
+    .leaderMode({ escape: [] })
+    .build();
+  rule.manipulators.splice(1, 0, ...leftTrigger.manipulators);
 
   // Any other key turns the launcher off and goes through as typed, so a
   // stray ",." or "zx" can't open an app later.  This must come after the
