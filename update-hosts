@@ -1,0 +1,42 @@
+#!/usr/bin/env zsh
+
+set -eu -o pipefail
+
+if [[ ${1-} == --help || ${1-} == -h ]]; then
+  print -r -- "Usage: ${0:t} [host-file ...]"
+  print -r -- "With no arguments, update all hosts listed in ssh/hosts/*.txt."
+  print -r -- "Forwards your local SSH agent to the selected hosts for Git authentication."
+  exit 0
+fi
+
+if (( $# == 0 )); then
+  set -- "${0:A:h}"/ssh/hosts/*.txt
+fi
+
+host_list=$(mktemp)
+trap 'rm -f -- "$host_list"' EXIT
+
+awk '
+  { sub(/#.*/, "") }
+  NF {
+    $1 = $1  # Normalize whitespace before comparing host entries.
+    if (!seen[$0]++) print
+  }
+' "$@" > "$host_list"
+
+if [[ ! -s $host_list ]]; then
+  print -u2 -- "No hosts found in the selected files."
+  exit 1
+fi
+
+pssh_command=(pssh)
+if ! command -v pssh >/dev/null; then
+  pssh_command=(uvx --from git+https://github.com/lilydjwg/pssh pssh)
+fi
+
+"${pssh_command[@]}" -h "$host_list" -i -I -t 300 -O ForwardAgent=yes -- zsh -ls <<'REMOTE'
+set -e
+cd "${DOTFILES:?DOTFILES is unset or empty}"
+git pull --ff-only
+./install "$HOME"
+REMOTE
