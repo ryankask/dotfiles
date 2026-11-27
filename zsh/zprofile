@@ -38,7 +38,6 @@ fi
 #
 
 export DOTFILES="${${(%):-%x}:A:h:h}"
-export GOPATH="$HOME/go"
 export BREW_PREFIX="/opt/homebrew"
 
 if [[ -d "/opt/workbrew" ]]; then
