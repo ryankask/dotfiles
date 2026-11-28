@@ -5,8 +5,6 @@
   (subword-mode 1)
   (setq-local buffer-save-without-query t)
   (my-yasnippet-capf-install)
-  (setq eglot-workspace-configuration
-        '(:rust-analyzer (:check (:command "clippy"))))
   (eglot-ensure))
 
 (use-package rust-mode
@@ -30,6 +28,7 @@ files."
   :hook (rustic-mode . my-rustic-mode-setup)
   :custom
   (rustic-lsp-setup-p nil)
+  (rustic-lsp-check-command "clippy")
   :config
   (add-hook 'elpaca-post-queue-hook
             #'my-remove-rust-mode-from-auto-mode-alist))
