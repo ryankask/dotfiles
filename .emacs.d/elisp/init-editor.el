@@ -7,6 +7,13 @@
       kill-do-not-save-duplicates t
       next-error-find-buffer-function #'next-error-buffer-unnavigated-current)
 
+(defun my-set-font-size (points)
+  "Set the default font size to POINTS on all current and future frames."
+  (interactive "nFont size in points: ")
+  (unless (and (integerp points) (> points 0))
+    (user-error "Enter a positive whole number of points"))
+  (set-face-attribute 'default nil :height (* 10 points)))
+
 ;; Custom prefixes
 (bind-key "C-o" nil)
 (bind-key "C-z" nil)
