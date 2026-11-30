@@ -73,48 +73,45 @@
   (display-line-numbers-grow-only t)
   :hook ((prog-mode text-mode conf-mode) . display-line-numbers-mode))
 
-(defun my-theme-get-ns-appearance ()
-  (when-let* ((theme (modus-themes-get-current-theme))
-              (theme-name (symbol-name theme)))
-    (cond
-     ((string-prefix-p "modus-operandi" theme-name) 'light)
-     ((string-prefix-p "modus-vivendi" theme-name) 'dark)
-     ((string-prefix-p "ef-" theme-name)
-      (if (memq theme ef-themes-dark-themes) 'dark 'light))
-     (t (error "'%s' is not a Modus platform theme" theme)))))
+(defvar my-theme-appearance-themes
+  '((light . modus-operandi)
+    (dark . modus-vivendi))
+  "Theme to load for each desktop appearance, `light' or `dark'.")
 
-(defun my-theme-get-ns-frame-parameters ()
-  `((ns-transparent-titlebar . t)
-    (ns-appearance . ,(my-theme-get-ns-appearance))))
+(defvar my-theme-appearance-function #'ignore
+  "Function of no arguments that returns the desktop appearance.
+It returns `light', `dark' or nil.  Platform modules such as init-macos
+set it.  When it returns nil, the startup theme is the `light' one.")
 
-(defun my-theme-update-frame-defaults (frame-parameters)
-  (pcase-dolist (`(,property . ,value) frame-parameters)
-    (setf (alist-get property default-frame-alist) value)))
+(defun my-theme-background-mode (&optional theme)
+  "Return the background mode of THEME: `light', `dark' or nil.
+THEME defaults to the highest-priority enabled theme that has one.  The
+Modus, Ef and Doric themes declare it.  The `user' theme does not."
+  (seq-some (lambda (theme)
+              (plist-get (get theme 'theme-properties) :background-mode))
+            (if theme (list theme) custom-enabled-themes)))
 
-(defun my-theme-update-all-frame-titlebars (frame-parameters)
-  (mapc (lambda (frame)
-          (when (display-graphic-p frame)
-            (modify-frame-parameters frame frame-parameters)))
-        (frame-list)))
-
-(defun my-theme-configure-frames ()
-  (let ((frame-parameters (my-theme-get-ns-frame-parameters)))
-    (my-theme-update-all-frame-titlebars frame-parameters)
-    (my-theme-update-frame-defaults frame-parameters)))
+(defun my-theme-apply-appearance (appearance)
+  "Load the theme in `my-theme-appearance-themes' for APPEARANCE.
+Do nothing if the active theme already has that background mode."
+  (unless (eq appearance (my-theme-background-mode))
+    (modus-themes-load-theme
+     (alist-get appearance my-theme-appearance-themes))))
 
 (defun my-modus-themes-customise-faces ()
+  "Set faces that use colours from the active theme's palette.
+Add them to the active theme, not to the `user' theme with
+`custom-set-faces'.  Customize saves `user' faces to `custom-file',
+which would fix the colours of whichever theme was active."
   (modus-themes-with-colors
-    (custom-set-faces
+    (custom-theme-set-faces
+     (modus-themes-get-current-theme)
      `(gptel-response-highlight ((,c :background ,bg-hl-line))))))
-
-(defun my-modus-themes-setup ()
-  (my-theme-configure-frames)
-  (my-modus-themes-customise-faces))
 
 (defun my-modus-themes-init ()
   (require 'modus-themes)
-  ;; Default theme:
-  (modus-themes-load-theme 'modus-operandi))
+  (my-theme-apply-appearance
+   (or (funcall my-theme-appearance-function) 'light)))
 
 (defvar my-modus-themes-common-palette-overrides
   '((bg-region bg-lavender)
@@ -132,13 +129,15 @@
   :bind ("C-o w" . modus-themes-toggle)
   :hook ((elpaca-after-init . modus-themes-include-derivatives-mode)
          (elpaca-after-init . my-modus-themes-init)
-         (modus-themes-after-load-theme . my-modus-themes-setup))
+         (modus-themes-after-load-theme . my-modus-themes-customise-faces))
   :config
-  (apply #'custom-set-variables
-         (mapcar (lambda (theme)
-                   `(,(intern (format "%s-palette-overrides" theme))
-                     ',my-modus-themes-common-palette-overrides))
-                 (modus-themes-get-all-known-themes 'modus-themes))))
+  ;; Per theme, not `modus-themes-common-palette-overrides': that also
+  ;; applies to Ef themes, which lack `bg-lavender' and
+  ;; `bg-mode-line-inactive'.  Plain `set', because `custom-set-variables'
+  ;; marks the values as saved and Customize copies them to `custom-file'.
+  (dolist (theme modus-themes-items)
+    (set (intern (format "%s-palette-overrides" theme))
+         my-modus-themes-common-palette-overrides)))
 
 (use-package ef-themes
   :after modus-themes
@@ -164,23 +163,12 @@
       value
     'unspecified))
 
-(defun my-doric-themes-get-ns-appearance ()
-  (cond
-   ((memq (doric-themes--current-theme) doric-themes-dark-themes) 'dark)
-   (t 'light)))
-
-(defun my-doric-themes-setup ()
-  (cl-letf (((symbol-function 'my-theme-get-ns-appearance)
-             #'my-doric-themes-get-ns-appearance))
-    (my-theme-configure-frames)))
-
 (defun my-doric-themes-init ()
   (require 'doric-themes)
   (doric-themes-select 'doric-light))
 
 (use-package doric-themes
-  :ensure (:host github :repo "protesilaos/doric-themes" :depth 1)
-  :hook ((doric-themes-post-load . my-doric-themes-setup)))
+  :ensure (:host github :repo "protesilaos/doric-themes" :depth 1))
 
 (defcustom my-theme-update-external-themes t
   "Determines whether changing a modus-theme or ef-themes theme also

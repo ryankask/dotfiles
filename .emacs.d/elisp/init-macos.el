@@ -5,6 +5,39 @@
       trash-directory "~/.Trash"
       native-comp-driver-options '("-Wl,-w"))
 
+;; Appearance
+
+(defun my-macos-system-appearance ()
+  "Return the macOS appearance, `light' or `dark', or nil if unknown."
+  (bound-and-true-p ns-system-appearance))
+
+(defun my-macos-follow-system-appearance (appearance)
+  "Load the theme for APPEARANCE after the startup theme has loaded.
+Before that, `my-modus-themes-init' reads the appearance itself."
+  (when (my-theme-background-mode)
+    (my-theme-apply-appearance appearance)))
+
+;; emacs-plus patch: https://github.com/d12frosted/homebrew-emacs-plus#system-appearance-change
+(when (boundp 'ns-system-appearance-change-functions)
+  (setq my-theme-appearance-function #'my-macos-system-appearance)
+  (add-hook 'ns-system-appearance-change-functions
+            #'my-macos-follow-system-appearance))
+
+(defun my-macos-sync-titlebar (theme)
+  "Make every frame's titlebar match the background mode of THEME.
+Also update `default-frame-alist' for new frames.  Ignore themes without
+a background mode, such as `user'."
+  (when-let* ((mode (my-theme-background-mode theme)))
+    (let ((params `((ns-transparent-titlebar . t)
+                    (ns-appearance . ,mode))))
+      (dolist (frame (frame-list))
+        (when (eq (framep frame) 'ns)
+          (modify-frame-parameters frame params)))
+      (pcase-dolist (`(,param . ,value) params)
+        (setf (alist-get param default-frame-alist) value)))))
+
+(add-hook 'enable-theme-functions #'my-macos-sync-titlebar)
+
 (use-package exec-path-from-shell
   :disabled t
   :ensure t
