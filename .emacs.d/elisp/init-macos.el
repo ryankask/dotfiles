@@ -5,6 +5,9 @@
       trash-directory "~/.Trash"
       native-comp-driver-options '("-Wl,-w"))
 
+;; GNU ls, for `dired-listing-switches'.
+(setq insert-directory-program "gls")
+
 ;; Appearance
 
 (defun my-macos-system-appearance ()
