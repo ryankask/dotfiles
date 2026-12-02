@@ -3,7 +3,7 @@
 (require 'cl-lib)
 
 (unless noninteractive
-  (set-face-attribute 'default nil :family "Iosevka" :height 140)
+  (set-face-attribute 'default nil :family "Iosevka" :height 160)
   (set-face-attribute 'fixed-pitch nil :family "Iosevka")
   (set-face-attribute 'fixed-pitch-serif nil :family "Iosevka Slab")
   (set-face-attribute 'variable-pitch nil :family "Iosevka Aile")
