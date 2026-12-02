@@ -156,8 +156,49 @@
   (with-eval-after-load 'embark
     (bind-key "g" #'golink-create embark-url-map)))
 
+(defun my-ghostel-verify-download (download dir &rest args)
+  "Check a module that DOWNLOAD put in DIR with `gh attestation verify'.
+The module must come from ghostel's release workflow, built from the
+tag of the version it claims.  Delete it when the check fails, so
+Emacs never loads it."
+  (when (apply download dir args)
+    (let ((module (expand-file-name
+                   (concat "ghostel-module" module-file-suffix) dir))
+          (version (ghostel--read-module-sidecar-version dir))
+          (status "no version file")
+          (output ""))
+      (when version
+        (with-temp-buffer
+          (setq status
+                (condition-case err
+                    (call-process
+                     "gh" nil t nil "attestation" "verify" module
+                     "--repo" "dakra/ghostel"
+                     "--signer-workflow"
+                     "dakra/ghostel/.github/workflows/release.yml"
+                     "--source-ref" (concat "refs/tags/v" version))
+                  (error (error-message-string err))))
+          (setq output (string-trim (buffer-string)))))
+      (if (eq status 0)
+          (progn (message "ghostel: module %s attestation verified" version)
+                 t)
+        (ignore-errors (delete-file module))
+        (ignore-errors (delete-file (ghostel--module-sidecar-path dir)))
+        (display-warning
+         'ghostel
+         (format "Deleted %s: attestation check failed (%s)\n%s"
+                 module status output)
+         :error)
+        nil))))
+
 (use-package ghostel
   :ensure t
+  :custom
+  (ghostel-module-directory (expand-file-name "ghostel/" user-emacs-directory))
+  (ghostel-module-auto-install 'download)
+  :init
+  ;; In :init so the check is in place before anything can download.
+  (advice-add 'ghostel--download-module :around #'my-ghostel-verify-download)
   :bind (nil
          :map ghostel-mode-map
          ("C-o C-t" . ghostel-copy-mode)
