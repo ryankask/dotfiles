@@ -143,35 +143,12 @@ which would fix the colours of whichever theme was active."
   :after modus-themes
   :ensure (:host github :repo "protesilaos/ef-themes" :depth 1))
 
-(defun my-doric-themes--retrieve-palette-value (color palette)
-  "Return COLOR from PALETTE."
-  (let ((value (car (alist-get color palette))))
-    (cond
-     ((or (stringp value)
-          (eq value 'unspecified))
-      value)
-     ((and (symbolp value) value)
-      (my-doric-themes--retrieve-palette-value value palette))
-     (t
-      'unspecified))))
-
-(defun my-doric-themes-get-color-value (color &optional overrides theme)
-  "Return color value of named COLOR for current Doric theme."
-  (if-let* ((theme (or theme (doric-themes--current-theme)))
-            (palette (symbol-value (intern (format "%s-palette" theme))))
-            (value (my-doric-themes--retrieve-palette-value color palette)))
-      value
-    'unspecified))
-
-(defun my-doric-themes-init ()
-  (require 'doric-themes)
-  (doric-themes-select 'doric-light))
-
 (use-package doric-themes
+  :after modus-themes
   :ensure (:host github :repo "protesilaos/doric-themes" :depth 1))
 
 (defcustom my-theme-update-external-themes t
-  "Determines whether changing a modus-theme or ef-themes theme also
+  "Determines whether changing a Modus, Ef or Doric theme also
 updates other software's themes like kitty."
   :type 'boolean)
 
@@ -186,10 +163,8 @@ updates other software's themes like kitty."
 
 (use-package themegen
   :commands (themegen-activate-kitty-theme themegen-generate-kitty-themes)
-  :hook ((modus-themes-after-load-theme
-          . (lambda () (my-theme-match-theme (modus-themes-get-current-theme))))
-         (doric-themes-post-load
-          . (lambda () (my-theme-match-theme (doric-themes--current-theme))))))
+  :hook (modus-themes-after-load-theme
+         . (lambda () (my-theme-match-theme (modus-themes-get-current-theme)))))
 
 (use-package transient
   :ensure t)

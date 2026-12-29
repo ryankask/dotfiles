@@ -20,8 +20,8 @@
 
 ;;; Commentary:
 
-;; Derive themes for other software using the colour palettes from the
-;; Prot's modus-themes and ef-themes packages.
+;; Derive themes for other software using the Modus, Ef and Doric
+;; colour palettes registered with modus-themes.
 
 ;;; Code:
 
@@ -31,8 +31,8 @@
 (require 'doric-themes)
 
 (defvar themegen-all-themes
-  (append modus-themes-collection ef-themes-collection doric-themes-collection)
-  "List of all of Prot's themes")
+  (modus-themes-get-all-known-themes)
+  "Modus themes and their registered derivatives.")
 
 (defvar themegen--select-theme-history nil
   "Theme selection history")
@@ -46,56 +46,35 @@
     nil t nil
     'themegen--select-theme-history)))
 
-(defun themegen--get-color-value-function (theme)
-  "Determine which function to use to map named colours to hex
-values for THEME."
-  (cond
-   ((modus-themes-known-p theme) #'modus-themes-get-color-value)
-   ((string-prefix-p "doric-" (symbol-name theme)) #'my-doric-themes-get-color-value)
-   (t (error "unknown theme type: %s" theme))))
-
-(defun themegen--get-theme-color (theme keys get-color-value-func)
-  "Return the first key in KEYS that, when passed to the
-GET-COLOR-VALUE-FUNC function along with THEME, does not yield
-`unspecified'. If no such key is found, the function returns
-`unspecified'."
-  (or (cl-some (lambda (key)
-                 (if (stringp key)
-                     key
-                   (let ((color (funcall get-color-value-func key nil theme)))
-                     (unless (eq color 'unspecified) color))))
-               keys)
-      'unspecified))
-
-(defun themegen--theme-dark-p (theme get-color-value-func)
-  "Return non-nil if THEME has a dark background."
-  (modus-themes-color-dark-p
-   (themegen--get-theme-color theme '(bg-main) get-color-value-func)))
+(defun themegen--get-theme-color (palette keys)
+  "Return the first literal string or resolvable colour in KEYS from PALETTE."
+  (cl-some (lambda (key)
+             (if (stringp key)
+                 key
+               (let ((color (modus-themes-retrieve-palette-value key palette)))
+                 (unless (eq color 'unspecified) color))))
+           keys))
 
 (defun themegen--build-theme-values (theme map)
   "Use MAP to translate the values of Prot's emacs THEME to an alist
 of theme keys and values suitable for another application.
 
-Load THEME if it hasn't yet been loaded, otherwise its palette
-won't be available.
+Modus loads THEME's palette on demand without enabling the theme.
 
 Entries in MAP can use a conditional format:
   (\"key\" :dark (bg-main) :light (fg-main))
 This selects different palette keys depending on whether the theme
 has a dark or light background."
-  (unless (and (custom-theme-p theme) (get theme 'theme-settings))
-    (load-theme theme :no-confirm :no-enable))
-  (let* ((get-color-value-func (themegen--get-color-value-function theme))
-         (dark-p (themegen--theme-dark-p theme get-color-value-func)))
+  (let* ((palette (or (modus-themes-get-theme-palette theme nil :with-user-palette)
+                      (error "No palette found for theme `%s'" theme)))
+         (dark-p (modus-themes-color-dark-p
+                  (modus-themes-retrieve-palette-value 'bg-main palette))))
     (mapcar
      (pcase-lambda (`(,conf-key . ,theme-keys))
-       (cons conf-key
-             (themegen--get-theme-color
-              theme
-              (if (memq :dark theme-keys)
-                  (if dark-p (plist-get theme-keys :dark) (plist-get theme-keys :light))
-                theme-keys)
-              get-color-value-func)))
+       (let ((keys (if (memq :dark theme-keys)
+                       (plist-get theme-keys (if dark-p :dark :light))
+                     theme-keys)))
+         (cons conf-key (or (themegen--get-theme-color palette keys) 'unspecified))))
      map)))
 
 (defun themegen--format-config (theme map config-format)
@@ -126,13 +105,13 @@ CONFIG-FORMAT is a function that takes a key and value and returns a
     ("foreground" fg-main)
     ("cursor" cursor)
     ("cursor_text_color" bg-main)
-    ("url_color" blue fg-blue)
-    ("active_border_color" fg-dim fg-shadow-subtle)
-    ("inactive_border_color" bg-dim bg-shadow-subtle)
-    ("bell_border_color" yellow-cooler fg-yellow)
-    ;; ("active_tab_foreground" green fg-green)
-    ;; ("active_tab_background" bg-dim bg-shadow-subtle)
-    ;; ("inactive_tab_foreground" fg-dim fg-shadow-subtle)
+    ("url_color" blue)
+    ("active_border_color" fg-dim)
+    ("inactive_border_color" bg-dim)
+    ("bell_border_color" yellow-cooler)
+    ;; ("active_tab_foreground" green)
+    ;; ("active_tab_background" bg-dim)
+    ;; ("inactive_tab_foreground" fg-dim)
     ;; ("inactive_tab_background" bg-main)
     ("selection_foreground" bg-main)
     ("selection_background" fg-main)
@@ -140,36 +119,36 @@ CONFIG-FORMAT is a function that takes a key and value and returns a
     ;; black
     ("color0" :dark (bg-main) :light (fg-main))
     ;; light black
-    ("color8" :dark (bg-dim bg-shadow-subtle) :light (fg-dim fg-shadow-subtle))
+    ("color8" :dark (bg-dim) :light (fg-dim))
     ;; red
-    ("color1" red fg-red)
+    ("color1" red)
     ;; light red
-    ("color9" red-warmer fg-red)
+    ("color9" red-warmer)
     ;; green
-    ("color2" green fg-green)
+    ("color2" green)
     ;; light green
-    ("color10" green-warmer fg-green)
+    ("color10" green-warmer)
     ;; yellow
-    ("color3" yellow fg-yellow)
+    ("color3" yellow)
     ;; light yellow
-    ("color11" yellow-cooler fg-yellow)
+    ("color11" yellow-cooler)
     ;; blue
-    ("color4" blue fg-blue)
+    ("color4" blue)
     ;; light blue
-    ("color12" blue-warmer fg-blue)
+    ("color12" blue-warmer)
     ;; magenta
-    ("color5" magenta fg-magenta)
+    ("color5" magenta)
     ;; light magenta
-    ("color13" magenta-cooler fg-magenta)
+    ("color13" magenta-cooler)
     ;; cyan
-    ("color6" cyan fg-cyan)
+    ("color6" cyan)
     ;; light cyan
-    ("color14" cyan-cooler fg-cyan)
+    ("color14" cyan-cooler)
     ;; white
-    ("color7" :dark (fg-dim fg-shadow-subtle) :light (bg-dim bg-shadow-subtle))
+    ("color7" :dark (fg-dim) :light (bg-dim))
     ;; bright white
     ("color15" :dark (fg-main) :light (bg-main)))
-  "Map kitty theme keys to the colours of the Modus/EF theme palettes.")
+  "Map kitty theme keys to the colours of the Modus, Ef and Doric theme palettes.")
 
 (defun themegen--format-kitty-config (theme)
   "Generate a partial config file string for kitty with the appropriate
@@ -203,7 +182,7 @@ remote control command."
 
 (defun themegen-generate-kitty-themes ()
   "Generate kitty theme files for all themes available in the
- modus-themes and ef-themes collections."
+ Modus, Ef and Doric collections."
   (interactive)
   (dolist (theme themegen-all-themes)
     (themegen--save-kitty-theme-file theme)))
@@ -213,19 +192,19 @@ remote control command."
 (defvar themegen-fzf-colors-alist
   '(("fg" fg-main)
     ("bg" bg-main)
-    ("hl" accent-0 fg-accent-primary)
+    ("hl" accent-0)
     ("fg+" fg-main)
-    ("bg+" bg-completion bg-shadow-intense)
-    ("hl+" accent-0 fg-accent-primary)
-    ("info" fg-prompt fg-accent-primary)
+    ("bg+" bg-completion)
+    ("hl+" accent-0)
+    ("info" fg-prompt)
     ("border" border)
-    ("prompt" fg-prompt fg-accent-primary)
-    ("pointer" fg-prompt fg-accent-primary)
-    ("marker" fg-prompt fg-accent-primary)
-    ("spinner" comment fg-accent-primary)
+    ("prompt" fg-prompt)
+    ("pointer" fg-prompt)
+    ("marker" fg-prompt)
+    ("spinner" comment)
     ("header" fg-dim)
     ("gutter" "-1"))
-  "Map of fzf color keys to the colours of the Modus/EF theme palettes.")
+  "Map of fzf color keys to the colours of the Modus, Ef and Doric theme palettes.")
 
 (defun themegen-generate-fzf-color-option (theme &optional copy-to-clipboard)
   "Generate an FZF --color option for THEME."
@@ -332,11 +311,7 @@ If NO-EXPORT-FZF-OPTS is non-nil, `FZF_DEFAULT_OPTS' won't be
   (expand-file-name "~/.pi/agent/themes/")
   "Directory where generated Pi themes are written.")
 
-(defvar themegen-pi-themes
-  (delete-dups
-   (append modus-themes-collection
-           ef-themes-collection
-           doric-themes-collection))
+(defvar themegen-pi-themes themegen-all-themes
   "Modus, Ef, and Doric themes exported for Pi.")
 
 (defvar themegen-pi-schema-url
@@ -401,147 +376,26 @@ If NO-EXPORT-FZF-OPTS is non-nil, `FZF_DEFAULT_OPTS' won't be
     ("thinkingXhigh" red-warmer)
     ("thinkingMax" red-intense red-warmer)
     ("bashMode" success green warning))
-  "Map Pi colors to Modus and Ef palette entries.")
-
-(defconst themegen-pi-doric-colors-alist
-  '(("accent" cursor fg-accent-primary)
-    ("border" border)
-    ("borderAccent" fg-accent-primary)
-    ("borderMuted" fg-shadow-subtle)
-    ("success" fg-green)
-    ("error" fg-red)
-    ("warning" fg-yellow)
-    ("muted" fg-shadow-subtle)
-    ("dim" fg-shadow-subtle)
-    ("text" fg-main)
-    ("thinkingText" fg-shadow-subtle)
-
-    ("selectedBg" bg-neutral)
-    ("userMessageBg" bg-shadow-subtle)
-    ("userMessageText" fg-main)
-    ("customMessageBg" bg-accent-primary)
-    ("customMessageText" fg-main)
-    ("customMessageLabel" fg-accent-primary)
-    ("toolPendingBg" bg-shadow-subtle)
-    ("toolSuccessBg" bg-green)
-    ("toolErrorBg" bg-red)
-    ("toolTitle" fg-main)
-    ("toolOutput" fg-shadow-subtle)
-
-    ("mdHeading" fg-accent-primary)
-    ("mdLink" fg-blue)
-    ("mdLinkUrl" fg-shadow-subtle)
-    ("mdCode" fg-cyan)
-    ("mdCodeBlock" fg-main)
-    ("mdCodeBlockBorder" border)
-    ("mdQuote" fg-shadow-subtle)
-    ("mdQuoteBorder" border)
-    ("mdHr" border)
-    ("mdListBullet" fg-shadow-subtle)
-
-    ("toolDiffAdded" fg-green)
-    ("toolDiffRemoved" fg-red)
-    ("toolDiffContext" fg-shadow-subtle)
-
-    ("syntaxComment" fg-accent-primary)
-    ("syntaxKeyword" fg-main)
-    ("syntaxFunction" fg-shadow-intense)
-    ("syntaxVariable" fg-main)
-    ("syntaxString" fg-shadow-subtle)
-    ("syntaxNumber" fg-main)
-    ("syntaxType" fg-shadow-intense)
-    ("syntaxOperator" fg-main)
-    ("syntaxPunctuation" fg-main)
-
-    ("thinkingOff" fg-shadow-subtle)
-    ("thinkingMinimal" border)
-    ("thinkingLow" fg-blue)
-    ("thinkingMedium" fg-cyan)
-    ("thinkingHigh" fg-magenta)
-    ("thinkingXhigh" fg-red)
-    ("thinkingMax" fg-yellow)
-    ("bashMode" fg-yellow))
-  "Map Pi colors to Doric palette entries.")
-
-(defun themegen--pi-retrieve-palette-value (color palette)
-  "Resolve COLOR from PALETTE.
-Return `unspecified' when COLOR is not present or cannot be resolved."
-  (let ((value (car (alist-get color palette))))
-    (cond
-     ((null value) 'unspecified)
-     ((stringp value) value)
-     ((eq value 'unspecified) value)
-     ((symbolp value)
-      (themegen--pi-retrieve-palette-value value palette))
-     (t 'unspecified))))
-
-(defun themegen--pi-get-color (palette keys theme)
-  "Return the first resolvable color in KEYS from PALETTE for THEME."
-  (or
-   (cl-loop
-    for key in keys
-    for value = (themegen--pi-retrieve-palette-value key palette)
-    unless (eq value 'unspecified)
-    return value)
-   (error "No usable Pi color for %S in theme `%s'" keys theme)))
-
-(defun themegen--pi-theme-family (theme)
-  "Return the palette family for THEME."
-  (cond
-   ((memq theme doric-themes-collection) 'doric)
-   ((memq theme modus-themes-collection) 'modus)
-   ((memq theme ef-themes-collection) 'ef)
-   (t (error "Theme `%s' is not a Pi theme" theme))))
-
-(defun themegen--pi-get-doric-palette (theme)
-  "Return the palette for Doric THEME."
-  (let ((palette-symbol (intern (format "%s-palette" theme))))
-    (unless (boundp palette-symbol)
-      (load-theme theme :no-confirm :no-enable))
-    (if (boundp palette-symbol)
-        (symbol-value palette-symbol)
-      (error "No palette found for Doric theme `%s'" theme))))
-
-(defun themegen--pi-get-palette (theme)
-  "Return the palette for THEME."
-  (pcase (themegen--pi-theme-family theme)
-    ('doric (themegen--pi-get-doric-palette theme))
-    ((or 'modus 'ef)
-     (or (modus-themes-get-theme-palette theme)
-         (error "No palette found for theme `%s'" theme)))))
-
-(defun themegen--pi-color-map (theme palette)
-  "Return the Pi color alist for THEME and PALETTE."
-  (let ((map (if (eq (themegen--pi-theme-family theme) 'doric)
-                 themegen-pi-doric-colors-alist
-               themegen-pi-modus-colors-alist)))
-    (mapcar
-     (lambda (entry)
-       (cons (car entry)
-             (themegen--pi-get-color palette (cdr entry) theme)))
-     map)))
+  "Map Pi colors to Modus, Ef and Doric palette entries.")
 
 (defun themegen--format-pi-config (theme)
   "Return the JSON Pi theme for THEME."
-  (let* ((family (themegen--pi-theme-family theme))
-         (palette (themegen--pi-get-palette theme))
-         (color-map (themegen--pi-color-map theme palette))
+  (let* ((palette (or (modus-themes-get-theme-palette theme)
+                      (error "No palette found for theme `%s'" theme)))
          (get (lambda (keys)
-                (themegen--pi-get-color palette keys theme)))
+                (or (themegen--get-theme-color palette keys)
+                    (error "No usable Pi color for %S in theme `%s'" keys theme))))
+         (color-map (mapcar (lambda (entry)
+                              (cons (car entry) (funcall get (cdr entry))))
+                            themegen-pi-modus-colors-alist))
          (object
           `(("$schema" . ,themegen-pi-schema-url)
             ("name" . ,(symbol-name theme))
             ("colors" . ,color-map)
             ("export"
              . (("pageBg" . ,(funcall get '(bg-main)))
-                ("cardBg" . ,(funcall get
-                                      (if (eq family 'doric)
-                                          '(bg-neutral bg-shadow-subtle)
-                                        '(bg-alt bg-dim))))
-                ("infoBg" . ,(funcall get
-                                      (if (eq family 'doric)
-                                          '(bg-yellow bg-shadow-subtle)
-                                        '(bg-warning bg-hl-line bg-dim)))))))))
+                ("cardBg" . ,(funcall get '(bg-alt bg-dim)))
+                ("infoBg" . ,(funcall get '(bg-warning bg-hl-line bg-dim))))))))
     (let ((json-encoding-pretty-print t))
       (concat (json-encode object) "\n"))))
 
